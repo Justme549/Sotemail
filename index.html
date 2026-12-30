@@ -182,4 +182,172 @@ const postesLabel=()=>activePostes().length?activePostes().join(", "):"-";
 const typeSlug=()=>(s.typeCarreaux||"TYPE").replace(/[^a-zA-Z0-9]+/g,"").slice(0,12)||"TYPE";
 const postesSlug=()=>{
   const parts=[];
-  if(s.posteNum
+  if(s.posteNum)parts.push(`P${s.posteNum}`);
+  activePostes().forEach(lbl=>parts.push(lbl.replace(/[^a-zA-Z0-9]+/g,"").slice(0,10)));
+  return parts.length?parts.join("-"):"P0";
+};
+const fr=d=>d?d.split("-").reverse().join("/"):"-";
+const sum=k=>Object.values(s.v[k]||{}).reduce((a,b)=>a+(+b||0),0);
+const syncHeader=()=>{
+  $("h-date").textContent=`Date : ${fr(s.date)}`;
+  $("h-type").textContent=`Type : ${s.typeCarreaux||"—"}`;
+  $("h-poste").textContent=`Poste : ${s.posteNum||"—"}`;
+};
+const badges=()=>[...$("tabs").children].forEach((b,i)=>b.textContent=`${S[i]}${s["n"+i]?" N° "+s["n"+i]:""} (${sum(i)})`);
+const save=()=>{badges();syncHeader();try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}$("rep").hidden=true};
+function field(box,k,label,type,opts){
+  const l=document.createElement("label");l.textContent=label;
+  const i=document.createElement("input");i.type=type||"text";i.value=s[k];
+  if(opts?.placeholder)i.placeholder=opts.placeholder;
+  if(opts?.list)i.setAttribute("list",opts.list);
+  if(opts?.span2)l.className="span2";
+  i.oninput=()=>{s[k]=i.value;save()};
+  if(type==="date"){
+    const boxDate=document.createElement("div");boxDate.className="date-box";
+    const btn=document.createElement("button");btn.type="button";btn.className="mini-btn";btn.textContent="Aujourd’hui";
+    btn.onclick=()=>{const now=detectDate();s[k]=now;i.value=now;save()};
+    boxDate.append(i,btn);l.append(boxDate);
+  }else{
+    l.append(i);
+  }
+  box.append(l);
+}
+const name=i=>i<D.length?D[i]:(s.x[i-D.length]||"Autre défaut "+(i-D.length+1));
+function drawChips(box,label,items,key,colsClass){
+  const wrap=document.createElement("div");wrap.className="span2";
+  const lbl=document.createElement("label");lbl.textContent=label;
+  const grid=document.createElement("div");grid.className=colsClass;
+  items.forEach(item=>{
+    const chip=document.createElement("button");
+    chip.type="button";
+    chip.className="chip"+(s[key]===item?" on":"");
+    chip.textContent=item;
+    chip.onclick=()=>{
+      s[key]=s[key]===item?"":item;
+      [...grid.children].forEach((b,idx)=>b.classList.toggle("on",s[key]===items[idx]));
+      save();
+    };
+    grid.append(chip);
+  });
+  wrap.append(lbl,grid);box.append(wrap);
+}
+function drawPostes(box){
+  const wrap=document.createElement("div");wrap.className="span2";
+  const lbl=document.createElement("label");lbl.textContent="Postes à contrôler (cocher et saisir le(s) numéro(s))";
+  const grid=document.createElement("div");grid.className="postes";
+  POSTES.forEach(p=>{
+    const active=!!s.postesChecked[p.key];
+    const row=document.createElement("div");row.className="poste-row"+(active?" on":"");
+    const chkLbl=document.createElement("label");chkLbl.className="poste-check";
+    const cb=document.createElement("input");cb.type="checkbox";cb.checked=active;
+    const numInput=document.createElement("input");
+    numInput.type="text";
+    numInput.className="poste-num";
+    numInput.placeholder="N° (ex. 1, 2)";
+    numInput.setAttribute("aria-label","Numéro de poste "+p.label);
+    numInput.value=s.postesNum[p.key]||"";
+    cb.onchange=()=>{
+      s.postesChecked[p.key]=cb.checked;
+      row.classList.toggle("on",cb.checked);
+      if(cb.checked&&!numInput.value.trim())numInput.focus();
+      save();
+    };
+    numInput.oninput=()=>{
+      s.postesNum[p.key]=numInput.value;
+      if(numInput.value.trim()&&!s.postesChecked[p.key]){
+        s.postesChecked[p.key]=true;
+        cb.checked=true;
+        row.classList.add("on");
+      }
+      save();
+    };
+    const span=document.createElement("span");span.textContent=p.label;
+    chkLbl.append(cb,span);
+    row.append(chkLbl,numInput);
+    grid.append(row);
+  });
+  wrap.append(lbl,grid);box.append(wrap);
+}
+function draw(){
+$("head").innerHTML=$("foot").innerHTML="";
+const h=$("head");
+field(h,"date","Date (auto)","date");
+field(h,"typeCarreaux","Type de carreaux","text",{placeholder:"Ex. Grès cérame, Faïence...",list:"types-carreaux"});
+field(h,"art","Référence article");
+field(h,"fmt","Format");
+drawChips(h,"Numéro de poste (1, 2, 3)",POSTE_NUMS,"posteNum","nums");
+drawPostes(h);
+$("tabs").innerHTML="";S.forEach((n,i)=>{const b=document.createElement("button");b.textContent=n;b.className=i==tab?"on":"";b.onclick=()=>{tab=i;draw()};$("tabs").append(b)});
+badges();syncHeader();const f=$("foot");field(f,"t"+tab,"Total pièces sondées","number");field(f,"ctl","Contrôleur qualité");field(f,"resp","Resp. contrôle qualité");
+const R=$("rows");R.innerHTML="";
+for(let i=0;i<N;i++){
+  const wrap=document.createElement("div");wrap.className="r-wrap";
+  const r=document.createElement("div");r.className="r";
+  let a=document.createElement("span");a.textContent=name(i);
+  if(i>=D.length){a=document.createElement("input");a.type="text";a.placeholder="Autre défaut";a.value=s.x[i-D.length];a.oninput=()=>{s.x[i-D.length]=a.value;save()}}
+  const q=document.createElement("input");q.type="number";q.min=0;q.inputMode="numeric";q.setAttribute("aria-label",name(i));
+  const set=n=>{n=Math.max(0,Math.floor(n)||0);s.v[tab][i]=n;q.value=n||"";wrap.classList.toggle("hit",n>0);save()};
+  const btn=(t,d)=>{const b=document.createElement("button");b.type="button";b.textContent=t;b.onclick=()=>set((s.v[tab][i]||0)+d);return b};
+  q.value=s.v[tab][i]||"";
+  q.oninput=()=>{s.v[tab][i]=Math.max(0,Math.floor(q.value)||0);wrap.classList.toggle("hit",s.v[tab][i]>0);save()};
+  wrap.classList.toggle("hit",s.v[tab][i]>0);
+  r.append(a,btn("−",-1),q,btn("+",1));
+  const obs=document.createElement("input");
+  obs.type="text";
+  obs.className="obs-input";
+  obs.placeholder="Observation...";
+  obs.setAttribute("aria-label","Observation "+name(i));
+  obs.value=s.obs[tab][i]||"";
+  obs.oninput=()=>{s.obs[tab][i]=obs.value;save()};
+  wrap.append(r,obs);
+  R.append(wrap);
+}}
+function text(){let t=`*${ORG} – Sondage des produits en cours*\nRéf : ${REF}\nDate : ${fr(s.date)}   Type de carreaux : ${s.typeCarreaux||"-"}\nN° de poste : ${s.posteNum||"-"}\nPostes : ${postesLabel()}\nArticle : ${s.art||"-"}   Format : ${s.fmt||"-"}\n`;
+S.forEach((n,k)=>{const tot=+s["t"+k]||0;t+=`\n*Défauts relevés* (pièces sondées : ${tot})\n`;
+let c=0;for(let i=0;i<N;i++){const v=s.v[k][i],ob=(s.obs[k][i]||"").trim();if(v||ob){c++;t+=`• ${name(i)} : ${v||0}${tot?` (${((v||0)*100/tot).toFixed(1)} %)`:""}${ob?` — Obs : ${ob}`:""}\n`}}
+t+=c?`Total des défauts relevés : ${sum(k)}\n`:"Aucun défaut saisi\n"});
+return t+`\nContrôleur qualité : ${s.ctl||"-"}\nResp. contrôle qualité : ${s.resp||"-"}`}
+function image(){const L=[...Array(N).keys()].map(i=>({i,v:[0,1,2].map(k=>s.v[k][i]||0)})).map(o=>({...o,t:o.v[0]+o.v[1]+o.v[2]})).filter(o=>o.t).sort((a,b)=>b.t-a.t),C=100+Math.max(L.length,1)*34,COL=["#1d5b84","#e0a11b","#b4483c"];
+const c=document.createElement("canvas"),W=1000,H=C+N*36+610;c.width=W;c.height=H;const g=c.getContext("2d");
+g.fillStyle="#fff";g.fillRect(0,0,W,H);g.fillStyle=g.strokeStyle="#14222e";
+const T=(t,x,y,f,w)=>{g.font=(f||"20px")+" sans-serif";g.fillText(t,x,y,w)};
+const box=(x,y,w,h,col)=>{const p=g.fillStyle;g.fillStyle=col;g.fillRect(x,y,w,h);g.fillStyle=p};
+box(0,0,W,100,"#123a57");box(0,100,W,6,"#e0a11b");box(0,100,560,6,"#1d5b84");box(820,100,180,6,"#b4483c");
+g.fillStyle="#fff";T(ORG,30,62,"bold 32px",220);T("Fiche de sondage des produits en cours",275,48,"bold 28px",695);T(`Réf : ${REF}   Date de màj : ${MAJ}`,275,82);g.fillStyle="#14222e";
+S.forEach((n,k)=>{const x=30+k*318,tot=+s["t"+k]||0;box(x,215,304,90,"#eef1f3");box(x,215,8,90,COL[k]);T("Défauts relevés",x+22,242,"20px",270);T(sum(k)+" défauts",x+22,277,"bold 30px");T(tot?(sum(k)*100/tot).toFixed(1)+" défauts pour 100 pièces":"Total non saisi",x+22,298,"16px")});
+T("Répartition des défauts ",30,350,"bold 24px");
+if(!L.length)T("Aucun défaut saisi",30,425);
+const M=Math.max(1,...L.map(o=>o.t));
+L.forEach((o,j)=>{const y=405+j*34;T(name(o.i),30,y+19,"19px",230);let x=270;o.v.forEach((v,k)=>{const w=v/M*640;box(x,y,w,26,COL[k]);x+=w});T(String(o.t),x+10,y+20,"bold 20px")});
+T(`Date : ${fr(s.date)}    Type : ${s.typeCarreaux||"-"}    N° poste : ${s.posteNum||"-"}    Article : ${s.art||"-"}    Format : ${s.fmt||"-"}`,30,138,"19px",940);
+T(`Postes : ${postesLabel()}`,30,174,"20px",940);
+const X=[30,400,520,970];let y=330+C;
+const row=(cells,h,b)=>{cells.forEach((v,j)=>{g.strokeRect(X[j],y,X[j+1]-X[j],h);T(v,X[j]+8,y+h-11,(b?"bold ":"")+"18px",X[j+1]-X[j]-16)});y+=h};
+row(["Défaut","Qté","Observation"],46,1);
+for(let i=0;i<N;i++)row([name(i),String(s.v[0][i]||""),s.obs[0][i]||""],36);
+row(["Total des défauts",String(sum(0)),""],40,1);row(["Total pièces sondées",s.t0,""],40,1);
+T("Contrôleur qualité : "+s.ctl,30,y+50,"22px",450);T("Resp. contrôle : "+s.resp,520,y+50,"22px",450);T("Signature :",30,y+100);T("Signature :",520,y+100);
+return c}
+$("make").onclick=()=>{const t=text(),c=image();$("out").textContent=t;$("wa").href="https://wa.me/?text="+encodeURIComponent(t);$("img").src=c.toDataURL("image/png");
+file=null;c.toBlob(b=>{if(b)file=new File([b],`sotemail_sondage_${s.date}_${typeSlug()}_${postesSlug()}.png`,{type:"image/png"})});
+$("rep").hidden=false;$("rep").scrollIntoView()};
+$("copy").onclick=async()=>{try{await navigator.clipboard.writeText($("out").textContent);$("copy").textContent="Texte copié"}catch(e){getSelection().selectAllChildren($("out"));$("copy").textContent="Texte sélectionné, copiez-le"}};
+$("share").onclick=async()=>{if(!file){$("msg").textContent="Image en préparation : réessayez dans une seconde.";return}try{await navigator.share({files:[file]})}catch(e){if(e.name!="AbortError")$("msg").textContent="Partage direct indisponible ici : appuyez longuement sur l’image ci-dessous."}};
+let DL=null;try{window.claude.use("downloads").then(d=>DL=d,()=>{})}catch(e){}
+function pdf(){const c=image(),d=new jspdf.jsPDF({unit:"mm",format:"a4"}),k=Math.min(194/c.width,281/c.height),w=c.width*k;
+d.addImage(c.toDataURL("image/jpeg",.92),"JPEG",(210-w)/2,8,w,c.height*k);return d.output("blob")}
+const pname=()=>`sotemail_sondage_${s.date}_${typeSlug()}_${postesSlug()}.pdf`,say=t=>$("msg").textContent=t;
+$("pdf").onclick=async()=>{try{const b=pdf();if(DL)await DL.save({filename:pname(),data:b});else{const url=URL.createObjectURL(b);const a=document.createElement("a");a.href=url;a.download=pname();a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)}}catch(e){say("Le PDF n’a pas été enregistré. Réessayez ou utilisez « Partager le PDF ».")}};
+$("spdf").onclick=async()=>{try{await navigator.share({files:[new File([pdf()],pname(),{type:"application/pdf"})]})}catch(e){if(e.name!="AbortError")say("Partage direct indisponible ici : téléchargez le PDF puis joignez-le dans WhatsApp.")}};
+let armed=0;$("reset").onclick=()=>{const b=$("reset");if(!armed){armed=1;b.textContent="Toucher encore pour tout effacer";setTimeout(()=>{armed=0;b.textContent="Nouvelle fiche"},3000);return}
+armed=0;b.textContent="Nouvelle fiche";s={...blank(),date:detectDate(),ctl:s.ctl,resp:s.resp};tab=0;save();draw()};
+$("list").value=D.join("\n");
+$("apply").onclick=()=>{const l=[...new Set($("list").value.split("\n").map(x=>x.trim()).filter(Boolean))];if(!l.length)return;
+const remap=arr=>arr.map(o=>{const n={};l.forEach((m,i)=>{const j=D.indexOf(m);if(j>=0&&o[j])n[i]=o[j]});for(let e=0;e<3;e++)if(o[D.length+e])n[l.length+e]=o[D.length+e];return n});
+s.v=remap(s.v);
+s.obs=remap(s.obs);
+D=l;N=D.length+3;try{localStorage.setItem(DEF_KEY,JSON.stringify(D))}catch(e){}$("list").value=D.join("\n");draw();save();$("apply").textContent="Liste enregistrée"};
+draw();
+</script>
+</body>
+</html>
