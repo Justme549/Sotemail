@@ -34,14 +34,14 @@ header{background:linear-gradient(135deg,#0f2d44 0%,#184c73 100%);color:#fff;bor
 .mini-btn{min-height:42px;padding:0 10px;font-size:.82rem;white-space:nowrap;width:auto}
 label{font-size:.8rem;color:var(--mut)}
 input,select{width:100%;padding:10px;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px}
-.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
+.types,.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
 .postes{display:grid;grid-template-columns:1fr;gap:6px;margin-top:6px}
 .poste-row{display:grid;grid-template-columns:1fr 110px;gap:8px;align-items:center;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
 .poste-row.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--card))}
 .poste-check{display:flex;align-items:center;gap:8px;margin:0;color:var(--ink);font-size:.92rem;font-weight:600;cursor:pointer;user-select:none}
 .poste-check input{width:auto;margin:0;accent-color:var(--acc)}
 .poste-num{padding:8px 10px;font-size:.9rem;text-align:center}
-.chip{display:flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-size:.9rem;cursor:pointer;user-select:none}
+.chip{display:flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-size:.86rem;cursor:pointer;user-select:none}
 .chip.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--card));font-weight:600}
 button,.btn{font:inherit;min-height:44px;border:1px solid var(--acc);border-radius:6px;background:var(--card);color:var(--acc);padding:8px;cursor:pointer;text-align:center;text-decoration:none;display:block;width:100%}
 .on,.main{background:var(--acc);color:var(--on)}
@@ -78,13 +78,6 @@ img{max-width:100%;border:1px solid var(--line);margin-top:8px}
   <div class="hdr-bar"><i></i><i></i><i></i></div>
 </header>
 <div class="g" id="head"></div>
-<datalist id="types-carreaux">
-  <option value="Grès cérame"></option>
-  <option value="Faïence"></option>
-  <option value="Sol"></option>
-  <option value="Mur"></option>
-  <option value="Rectifié"></option>
-</datalist>
 <div class="tabs" id="tabs"></div>
 <div id="rows"></div>
 <div class="g" id="foot"></div>
@@ -113,6 +106,7 @@ img{max-width:100%;border:1px solid var(--line);margin-top:8px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 const ORG="SOTEMAIL",REF="CQ-SO12-00",MAJ="30-12-2026";
+const TYPES_CARREAUX=["Grès (BIa)","Grès (BIb)","MNC (Semi-grès)"];
 const POSTE_NUMS=["1","2","3"];
 const POSTES=[
   {key:"presse",label:"Presse"},
@@ -120,7 +114,7 @@ const POSTES=[
   {key:"emaillage",label:"Ligne d'émaillage"},
   {key:"four",label:"Four"}
 ];
-let D=["Extraction", "Planéité", "Fissure", "Salissure", "Bavure Presser", "Bavure. Sous .E", "Nuance", "Troue", "App. Compane", "App. Disque", "App. Sérigraphie", "Ebarbage", "Ventouse", "Point. Noir", "Tête. D’épingle", "Cratère", "Casse. Av. Cui. E", "Casse. Ap. Cui. E", "Poussière. Sur. E", "Décollement. E"];
+let D=["Extraction", "Planéité", "Fissure", "Salissure", "Bavure Presser", "Bavure. Sous .E", "Nuance", "Troue", "App. Compane", "App. Disque", "App. Sérigraphie", "Ebarbage", "Ventouse", "Point. Noir", "Tête. D’épingle", "Cratère", "Casse. Av. Cui. E", "Casse. Ap. Cui. E", "Poussière. Sur. E", "Décollement. E", "Résistance mécanique faible", "Absorption d'eau élevée", "Pénétration d'eau"];
 const S=["Quantité"],KEY="sotemail_sondage4",DEF_KEY="sotemail_defauts2",$=i=>document.getElementById(i);
 try{const l=JSON.parse(localStorage.getItem(DEF_KEY));if(l&&l.length)D=l}catch(e){}
 D=D.filter(x=>x!=="1èr C dans le 2ième");
@@ -159,9 +153,10 @@ try{
       POSTES.forEach(p=>{nums[p.key]=String(o.postesNum[p.key]||"")});
     }
     const rawType=typeof o.typeCarreaux==="string"?o.typeCarreaux:(typeof o.dept==="string"?o.dept:"");
+    const matchedType=TYPES_CARREAUX.includes(rawType.trim())?rawType.trim():"";
     const merged=Object.assign(blank(),o,{
       date:isValidDate(o.date)?o.date:detectDate(),
-      typeCarreaux:rawType.trim(),
+      typeCarreaux:matchedType,
       posteNum:POSTE_NUMS.includes(String(o.posteNum||""))?String(o.posteNum):"",
       postesChecked:checked,
       postesNum:nums,
@@ -272,9 +267,9 @@ function draw(){
 $("head").innerHTML=$("foot").innerHTML="";
 const h=$("head");
 field(h,"date","Date (auto)","date");
-field(h,"typeCarreaux","Type de carreaux","text",{placeholder:"Ex. Grès cérame, Faïence...",list:"types-carreaux"});
 field(h,"art","Référence article");
-field(h,"fmt","Format");
+field(h,"fmt","Format",{span2:true});
+drawChips(h,"Type de carreaux",TYPES_CARREAUX,"typeCarreaux","types");
 drawChips(h,"Numéro de poste (1, 2, 3)",POSTE_NUMS,"posteNum","nums");
 drawPostes(h);
 $("tabs").innerHTML="";S.forEach((n,i)=>{const b=document.createElement("button");b.textContent=n;b.className=i==tab?"on":"";b.onclick=()=>{tab=i;draw()};$("tabs").append(b)});
